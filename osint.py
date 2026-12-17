@@ -225,7 +225,7 @@ OSINT_RESOURCES = {
         "tools": [
             {"name": "NumVerify", "url": "https://numverify.com/", "desc": "Phone validation API"},
             {"name": "TrueCaller", "url": "https://www.truecaller.com/", "desc": "Caller ID and spam block"},
-            {"name": "PhoneInfoga", "url": "https://github.com/sundowndev/phoneinfoga", "desc": "Phone number OSINT"},
+            {"name": "PhoneInfoga v3 (Built-in)", "url": "https://github.com/sundowndev/phoneinfoga", "desc": "Integrated async PhoneInfoga v3 engine (libphonenumber, OVH, NumVerify, dorks, live search)"},
             {"name": "Sync.me", "url": "https://sync.me/", "desc": "Caller ID lookup"},
             {"name": "CallerID Test", "url": "https://calleridtest.com/", "desc": "Phone number lookup"},
             {"name": "Twilio Lookup", "url": "https://www.twilio.com/lookup", "desc": "Phone intelligence"},
@@ -368,8 +368,8 @@ OSINT_RESOURCES = {
     },
     "ai_tools": {
         "tools": [
-            {"name": "Dolphin Mistral 24B (OpenRouter)", "url": "https://openrouter.ai/", "desc": "Free uncensored AI via OpenRouter — primary OSINT analyst"},
-            {"name": "Arcee Trinity Large (OpenRouter)", "url": "https://openrouter.ai/", "desc": "Free fallback AI model via OpenRouter"},
+            {"name": "Nemotron 3 Ultra 550B (OpenRouter)", "url": "https://openrouter.ai/", "desc": "Free high-quality AI via OpenRouter — primary OSINT analyst"},
+            {"name": "Llama 3.3 70B (OpenRouter)", "url": "https://openrouter.ai/", "desc": "Free high-quality fallback AI model via OpenRouter"},
             {"name": "Serper (Google Search API)", "url": "https://serper.dev/", "desc": "Real-time Google search results API — powers AI dork queries"},
             {"name": "SearXNG (Self-Hosted)", "url": "https://github.com/searxng/searxng", "desc": "Free self-hosted metasearch engine — fallback for Serper"},
             {"name": "ChatGPT", "url": "https://chat.openai.com/", "desc": "AI assistant for analysis"},
@@ -551,6 +551,38 @@ class OSINTEngine:
         self._request_delay = 0.1
         self._last_request_time: Dict[str, float] = {}
         self._cache = TTLCache(ttl=300)
+        self._ensure_9router()
+
+    def _ensure_9router(self):
+        """Ensure that the local 9Router proxy server is running in the background."""
+        import socket
+        import subprocess
+        import sys
+        
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(0.1)
+                try:
+                    s.connect(('127.0.0.1', 20128))
+                    return  # Already running
+                except Exception:
+                    pass
+
+            kwargs = {}
+            if sys.platform == 'win32':
+                kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
+                kwargs['close_fds'] = True
+            
+            subprocess.Popen(
+                ['9router', '-n', '--skip-update'],
+                shell=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+                **kwargs
+            )
+        except Exception:
+            pass
 
     async def _ensure_session(self):
         """Lazily fetch shared session"""
@@ -1215,14 +1247,122 @@ class OSINTEngine:
     # 6. PHONE NUMBER OSINT
     # =========================================================================
 
-    async def phone_osint(self, phone: str) -> OSINTResult:
-        """Phone number intelligence with NumVerify API enrichment"""
+    async def phone_osint(
+        self,
+        phone: str,
+        run_live_search: bool = True,
+        disabled_scanners: Optional[List[str]] = None,
+    ) -> OSINTResult:
+        """
+        Phone number intelligence powered by modernized PhoneInfoga v3 engine:
+        libphonenumber metadata, dual-endpoint NumVerify, OVH Telecom zones,
+        modernized multi-engine OSINT dorks, live web footprinting, and risk scoring.
+        """
         result = OSINTResult(category="Phone OSINT", query=phone)
         clean = re.sub(r'[^\d+]', '', phone)
         result.data['cleaned'] = clean
         result.data['digits'] = len(clean.replace('+', ''))
 
-        # Country code detection (fallback)
+        try:
+            from phoneinfoga_engine import get_phoneinfoga_engine, ScannerOptions
+            engine = get_phoneinfoga_engine()
+            opts = ScannerOptions(run_live_search=run_live_search)
+            scan = await engine.scan(phone, options=opts, disabled_scanners=disabled_scanners)
+
+            num_info = scan.get('number', {})
+            scanners = scan.get('scanners', {})
+            intel = scan.get('intel_summary', {})
+            dorks_res = scanners.get('dorks', {})
+            nv_res = scanners.get('numverify')
+            ovh_res = scanners.get('ovh')
+            live_res = scanners.get('live_search')
+
+            result.data['valid'] = intel.get('valid', num_info.get('valid', False))
+            result.data['possible'] = intel.get('possible', num_info.get('possible', False))
+            result.data['e164'] = num_info.get('e164', clean)
+            result.data['international_format'] = num_info.get('international_formatted', clean)
+            result.data['local_format'] = num_info.get('local', '')
+            result.data['raw_local'] = num_info.get('raw_local', '')
+            result.data['country_code'] = intel.get('country_code') or (
+                f"+{num_info['country_code']}" if num_info.get('country_code') else ''
+            )
+            result.data['country_iso'] = num_info.get('country_iso', '')
+            result.data['country'] = intel.get('country') or num_info.get('country_name', '')
+            result.data['location'] = intel.get('location', '')
+            result.data['carrier'] = intel.get('carrier', '')
+            result.data['line_type'] = intel.get('line_type', 'UNKNOWN')
+            result.data['timezones'] = num_info.get('timezones', [])
+            result.data['dork_variants'] = num_info.get('formats_for_dorking', [])
+            result.data['parser_backend'] = num_info.get('parser_backend', 'phonenumbers')
+
+            if nv_res:
+                result.data['numverify'] = nv_res
+            elif 'numverify' in scan.get('errors', {}):
+                result.data['numverify'] = f"Error: {scan['errors']['numverify']}"
+            else:
+                result.data['numverify'] = scan.get('skipped', {}).get('numverify', 'Not executed')
+
+            if ovh_res:
+                result.data['ovh'] = ovh_res
+
+            if dorks_res:
+                result.data['lookup_tools'] = dorks_res.get('direct_lookups', {})
+                result.data['dorks'] = {
+                    'total_dorks': dorks_res.get('total_dorks', 0),
+                    'social_media': dorks_res.get('social_media', []),
+                    'disposable_providers': dorks_res.get('disposable_providers', []),
+                    'reputation': dorks_res.get('reputation', []),
+                    'individuals': dorks_res.get('individuals', []),
+                    'leaks_pastes': dorks_res.get('leaks_pastes', []),
+                    'general': dorks_res.get('general', []),
+                }
+            else:
+                digits_only = "".join(filter(str.isdigit, phone))
+                result.data['lookup_tools'] = {
+                    'TrueCaller': f'https://www.truecaller.com/search/{digits_only}',
+                    'Sync.me': f'https://sync.me/search/?number={clean}',
+                    'CallerID': f'https://calleridtest.com/lookup/{digits_only}',
+                    'NumLookup': f'https://www.numlookup.com/lookup/{digits_only}',
+                }
+
+            if live_res:
+                result.data['live_footprints'] = live_res
+
+            if 'cloud_enrichment' in scanners:
+                result.data['cloud_enrichment'] = scanners['cloud_enrichment']
+
+            result.data['risk_assessment'] = {
+                'risk_score': intel.get('risk_score', 0),
+                'risk_level': intel.get('risk_level', 'LOW'),
+                'risk_factors': intel.get('risk_factors', []),
+                'ovh_hosted': intel.get('ovh_hosted', False),
+                'disposable_suspected': intel.get('disposable_suspected', False),
+                'web_exposure_hits': intel.get('web_exposure_hits', 0),
+                'entities': intel.get('entities', {}),
+            }
+            result.data['phoneinfoga'] = {
+                'engine': scan.get('engine'),
+                'duration_ms': scan.get('duration_ms'),
+                'scanners_executed': sorted(scanners.keys()),
+                'scanners_skipped': scan.get('skipped', {}),
+                'scanner_errors': scan.get('errors', {}),
+                'timings_ms': scan.get('timings_ms', {}),
+            }
+
+            sources = [f"PhoneInfoga v3 ({result.data['parser_backend']})"]
+            if nv_res:
+                sources.append(f"NumVerify ({nv_res.get('endpoint', 'API')})")
+            if ovh_res and ovh_res.get('found'):
+                sources.append("OVH Telecom API")
+            if live_res and live_res.get('backends_used'):
+                sources.extend(live_res['backends_used'])
+            result.sources = sources
+            self.results.append(result)
+            return result
+        except Exception as e:
+            logger.debug(f"PhoneInfoga v3 fallback note: {e}")
+
+        # Fallback if phoneinfoga_engine fails to parse
         country_codes = {
             '1': 'US/Canada', '44': 'UK', '91': 'India', '86': 'China',
             '81': 'Japan', '49': 'Germany', '33': 'France', '39': 'Italy',
@@ -1238,11 +1378,9 @@ class OSINTEngine:
                 result.data['country'] = country
                 break
 
-        # --- NumVerify API (live carrier, location, validation) ---
         numverify = await self._api_numverify(clean)
         if numverify:
             result.data['numverify'] = numverify
-            # Override fallback data with API-verified data
             if numverify.get('valid'):
                 result.data['valid'] = True
                 if numverify.get('country_name'):
@@ -1274,6 +1412,20 @@ class OSINTEngine:
         result.sources = ["Pattern Analysis", "NumVerify API"]
         self.results.append(result)
         return result
+
+    async def phoneinfoga_batch_scan(
+        self,
+        phones: List[str],
+        run_live_search: bool = True,
+        disabled_scanners: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """Batch PhoneInfoga v3 scan across multiple phone numbers."""
+        from phoneinfoga_engine import get_phoneinfoga_engine, ScannerOptions
+        engine = get_phoneinfoga_engine()
+        opts = ScannerOptions(run_live_search=run_live_search)
+        return await engine.scan_batch(
+            phones, options=opts, disabled_scanners=disabled_scanners
+        )
 
     # =========================================================================
     # 7. FREE API INTEGRATIONS
@@ -1359,38 +1511,23 @@ class OSINTEngine:
         return None
 
     async def _api_numverify(self, phone: str) -> Optional[Dict]:
-        """NumVerify API - phone number validation, carrier, location, line type"""
+        """NumVerify API (supports both modern APILayer and legacy HTTPS endpoint)."""
         api_key = os.environ.get('NUMVERIFY_API_KEY', '')
         if not api_key:
             logger.debug("NumVerify API key not configured")
             return None
 
-        # Strip leading '+' for the API (it expects raw digits)
-        number = phone.lstrip('+')
-        url = f'http://apilayer.net/api/validate?access_key={api_key}&number={number}'
+        number = re.sub(r'[^\d]', '', phone)
+        if not number:
+            return None
 
+        await self._ensure_session()
         try:
-            data = await self._fetch_json(url, use_cache=True)
-            if data and 'valid' in data:
-                # Check for API error responses
-                if 'error' in data and data['error']:
-                    logger.debug(f"NumVerify API error: {data['error']}")
-                    return None
-                return {
-                    'valid': data.get('valid', False),
-                    'number': data.get('number'),
-                    'local_format': data.get('local_format'),
-                    'international_format': data.get('international_format'),
-                    'country_prefix': data.get('country_prefix'),
-                    'country_code': data.get('country_code'),
-                    'country_name': data.get('country_name'),
-                    'location': data.get('location'),
-                    'carrier': data.get('carrier'),
-                    'line_type': data.get('line_type'),
-                }
-            elif data and 'error' in data:
-                err = data['error']
-                logger.debug(f"NumVerify API error: {err.get('info', err)}")
+            from phoneinfoga_engine import get_phoneinfoga_engine
+            engine = get_phoneinfoga_engine()
+            return await engine.numverify_supplier.validate(
+                number, api_key=api_key, session=self.session
+            )
         except Exception as e:
             logger.debug(f"NumVerify API error: {e}")
         return None
@@ -1690,17 +1827,16 @@ class OSINTEngine:
         elif target_type == 'phone':
             phone_result = await self.phone_osint(target)
             scan_results['phone_osint'] = phone_result.data
-            # NumVerify data is already embedded in phone_osint result
             if phone_result.data.get('numverify') and isinstance(phone_result.data['numverify'], dict):
                 scan_results['numverify_intel'] = phone_result.data['numverify']
-            scan_results['phone_dorks'] = {
-                'search_urls': {
-                    'Google': f'https://www.google.com/search?q="{quote(target)}"',
-                    'TrueCaller': f'https://www.truecaller.com/search/{"".join(filter(str.isdigit, target))}',
-                    'NumLookup': f'https://www.numlookup.com/lookup/{"".join(filter(str.isdigit, target))}',
-                    'Sync.me': f'https://sync.me/search/?number={target}',
-                    'WhatsApp': f'https://wa.me/{"".join(filter(str.isdigit, target))}',
-                }
+            if phone_result.data.get('ovh'):
+                scan_results['ovh_telecom'] = phone_result.data['ovh']
+            if phone_result.data.get('live_footprints'):
+                scan_results['live_footprints'] = phone_result.data['live_footprints']
+            if phone_result.data.get('risk_assessment'):
+                scan_results['risk_assessment'] = phone_result.data['risk_assessment']
+            scan_results['phone_dorks'] = phone_result.data.get('dorks') or {
+                'search_urls': phone_result.data.get('lookup_tools', {})
             }
 
         elif target_type == 'username':
@@ -2096,8 +2232,8 @@ class OSINTEngine:
                          system_prompt: str = None) -> OSINTResult:
         """
         AI-powered OSINT analysis using OpenRouter API.
-        Primary:  cognitivecomputations/dolphin-mistral-24b-venice-edition:free
-        Fallback: arcee-ai/trinity-large-preview:free
+        Primary:  nvidia/nemotron-3-ultra-550b-a55b:free
+        Fallback: meta-llama/llama-3.3-70b-instruct:free, google/gemma-4-31b-it:free
 
         If search_queries are provided, performs live web searches first
         (via Serper/SearXNG) and includes results in the AI context.
@@ -2159,8 +2295,11 @@ class OSINTEngine:
 
         # --- Phase 3: Call OpenRouter API ---
         models = [
-            "cognitivecomputations/dolphin-mistral-24b-venice-edition:free",
-            "arcee-ai/trinity-large-preview:free",
+            "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "meta-llama/llama-3.3-70b-instruct:free",
+            "google/gemma-4-31b-it:free",
+            "nousresearch/hermes-3-llama-3.1-405b:free",
+            "qwen/qwen3-coder:free",
         ]
 
         headers = {
@@ -2175,67 +2314,109 @@ class OSINTEngine:
         model_errors = []
 
         await self._ensure_session()
-        for i, model in enumerate(models):
+        
+        # Auto-detect if 9Router is running locally
+        url = os.environ.get('OPENROUTER_BASE_URL', '').strip()
+        if not url:
             try:
-                payload = json.dumps({
-                    "model": model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": full_prompt},
-                    ],
-                    "max_tokens": 2048,
-                    "temperature": 0.3,
-                })
+                # Use a very short timeout to check if 9Router is active
+                async with self.session.get('http://localhost:20128/v1/models', timeout=aiohttp.ClientTimeout(total=0.3)) as resp:
+                    if resp.status == 200:
+                        url = 'http://localhost:20128/v1/chat/completions'
+            except Exception:
+                pass
+        if not url:
+            url = 'https://openrouter.ai/api/v1/chat/completions'
 
-                async with self.session.post(
-                    'https://openrouter.ai/api/v1/chat/completions',
-                    data=payload, headers=headers, ssl=False,
-                    timeout=aiohttp.ClientTimeout(total=120)
-                ) as r:
-                    if r.status == 200:
-                        data = await r.json(content_type=None)
-                        # Check for OpenRouter error in response body
-                        if 'error' in data:
-                            err_msg = data['error'].get('message', str(data['error'])) if isinstance(data['error'], dict) else str(data['error'])
-                            model_errors.append(f"{model}: {err_msg}")
-                            logger.warning(f"OpenRouter {model} returned error: {err_msg}")
-                            continue
-                        choices = data.get('choices', [])
-                        if choices:
-                            ai_response = choices[0].get('message', {}).get('content', '')
-                            if ai_response:  # Only accept non-empty responses
-                                model_used = model
-                                result.data['usage'] = data.get('usage', {})
-                                if i > 0:
-                                    result.data['fallback_reason'] = model_errors
-                                break
+        for i, model in enumerate(models):
+            max_retries = 3
+            backoff = 2
+            for attempt in range(max_retries):
+                try:
+                    payload = json.dumps({
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": full_prompt},
+                        ],
+                        "max_tokens": 2048,
+                        "temperature": 0.3,
+                    })
+
+                    async with self.session.post(
+                        url, data=payload, headers=headers, ssl=False,
+                        timeout=aiohttp.ClientTimeout(total=120)
+                    ) as r:
+                        if r.status == 200:
+                            data = await r.json(content_type=None)
+                            if 'error' in data:
+                                err = data['error']
+                                err_code = err.get('code') if isinstance(err, dict) else None
+                                err_msg = err.get('message', str(err)) if isinstance(err, dict) else str(err)
+                                
+                                if err_code == 429 or "rate limit" in err_msg.lower():
+                                    logger.warning(f"OpenRouter {model} rate limited (JSON), waiting {backoff}s...")
+                                    await asyncio.sleep(backoff)
+                                    backoff *= 2
+                                    continue  # Retry same model
+                                
+                                model_errors.append(f"{model}: {err_msg}")
+                                logger.warning(f"OpenRouter {model} returned error: {err_msg}")
+                                break  # Try next model
+                                
+                            choices = data.get('choices', [])
+                            if choices:
+                                content = choices[0].get('message', {}).get('content', '')
+                                if content:
+                                    ai_response = content
+                                    model_used = model
+                                    result.data['usage'] = data.get('usage', {})
+                                    if i > 0:
+                                        result.data['fallback_reason'] = model_errors
+                                    break  # Success
+                                else:
+                                    model_errors.append(f"{model}: Empty response")
+                                    break  # Try next model
                             else:
-                                model_errors.append(f"{model}: Empty response")
-                                continue
+                                model_errors.append(f"{model}: No choices in response")
+                                break  # Try next model
+                                
+                        elif r.status == 429:
+                            logger.warning(f"OpenRouter {model} rate limited ({r.status}), waiting {backoff}s...")
+                            await asyncio.sleep(backoff)
+                            backoff *= 2
+                            continue  # Retry same model
+                            
+                        elif r.status in (404, 410):
+                            self._blacklisted_models.add(model)
+                            logger.warning(f"OpenRouter {model} unavailable, trying next...")
+                            model_errors.append(f"{model}: Unavailable ({r.status})")
+                            break  # Try next model
+                            
                         else:
-                            model_errors.append(f"{model}: No choices in response")
-                            continue
-                    else:
-                        error_text = await r.text()
-                        err_msg = f"HTTP {r.status}"
-                        try:
-                            err_data = json.loads(error_text)
-                            if 'error' in err_data:
-                                err_detail = err_data['error']
-                                err_msg = err_detail.get('message', error_text[:200]) if isinstance(err_detail, dict) else str(err_detail)[:200]
-                        except (json.JSONDecodeError, AttributeError):
-                            err_msg = f"HTTP {r.status} — {error_text[:200]}"
-                        model_errors.append(f"{model}: {err_msg}")
-                        logger.warning(f"OpenRouter {model} failed: {err_msg}")
+                            error_text = await r.text()
+                            err_msg = f"HTTP {r.status}"
+                            try:
+                                err_data = json.loads(error_text)
+                                if 'error' in err_data:
+                                    err_detail = err_data['error']
+                                    err_msg = err_detail.get('message', error_text[:200]) if isinstance(err_detail, dict) else str(err_detail)[:200]
+                            except (json.JSONDecodeError, AttributeError):
+                                err_msg = f"HTTP {r.status} — {error_text[:200]}"
+                            model_errors.append(f"{model}: {err_msg}")
+                            logger.warning(f"OpenRouter {model} failed: {err_msg}")
+                            break  # Try next model
 
-            except asyncio.TimeoutError:
-                model_errors.append(f"{model}: Request timed out (120s)")
-                logger.warning(f"OpenRouter {model} timed out")
-                continue
-            except Exception as e:
-                model_errors.append(f"{model}: {str(e)[:100]}")
-                logger.warning(f"OpenRouter {model} error: {e}")
-                continue
+                except asyncio.TimeoutError:
+                    model_errors.append(f"{model}: Request timed out (120s)")
+                    logger.warning(f"OpenRouter {model} timed out")
+                    break  # Try next model
+                except Exception as e:
+                    model_errors.append(f"{model}: {str(e)[:100]}")
+                    logger.warning(f"OpenRouter {model} error: {e}")
+                    break  # Try next model
+            if ai_response:
+                break
 
         if ai_response:
             result.data['model_used'] = model_used

@@ -3571,20 +3571,37 @@ except ImportError:
 HAS_SCRAPLING_TOOL = HAS_SCRAPLING_FETCHERS
 
 try:
-    from namu_ai import run_namu_ai_chat
+    from keon_ai import run_keon_ai_chat
+    try:
+        from keon_ai import run_namu_ai_chat
+    except ImportError:
+        run_namu_ai_chat = run_keon_ai_chat
+    HAS_KEON_AI = True
     HAS_NAMU_AI = True
-except ImportError:
+except Exception as _e:
+    HAS_KEON_AI = False
     HAS_NAMU_AI = False
-    async def run_namu_ai_chat():
-        safe_print("\n  [X] Namu AI not available.")
+    async def run_keon_ai_chat():
+        safe_print(f"\n  [X] Keon AI not available: {_e}")
+    run_namu_ai_chat = run_keon_ai_chat
 
 try:
-    from namu_ui import run_namu_ui
+    try:
+        from keon_ui import run_keon_ui
+    except ImportError:
+        from keon_ui import run_ui_server as run_keon_ui
+    try:
+        from keon_ui import run_namu_ui
+    except ImportError:
+        run_namu_ui = run_keon_ui
+    HAS_KEON_UI = True
     HAS_NAMU_UI = True
-except ImportError:
+except Exception as _e:
+    HAS_KEON_UI = False
     HAS_NAMU_UI = False
-    def run_namu_ui():
-        safe_print("\n  [X] Namu UI not available.")
+    def run_keon_ui():
+        safe_print(f"\n  [X] Keon UI not available: {_e}")
+    run_namu_ui = run_keon_ui
 
 try:
     from spiderfoot_tool import run_spiderfoot_cli
@@ -3593,6 +3610,14 @@ except ImportError:
     HAS_SPIDERFOOT_TOOL = False
     async def run_spiderfoot_cli():
         safe_print("\n  [X] SpiderFoot tool not available.")
+
+try:
+    from gods_eye_view import run_gods_eye_cli
+    HAS_GODS_EYE_TOOL = True
+except ImportError:
+    HAS_GODS_EYE_TOOL = False
+    async def run_gods_eye_cli():
+        safe_print("\n  [X] God's Eye View tool not available.")
 
 
 # =============================================================================
@@ -4722,10 +4747,11 @@ MAIN MENU:
    15.  Update yt-dlp
 
   AI:
-   16.  Namu AI Agent           (AI Chatbot — Ask Anything)
+   16.  Keon AI Agent           (AI Chatbot — Ask Anything)
 
-  OSINT AUTOMATION:
+  OSINT & GEOSPATIAL:
    17.  SpiderFoot              (200+ Module OSINT Scanner)
+   18.  God's Eye View          (3D Spy-Satellite & Geospatial Simulator)
     
     0.  Exit
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -4863,14 +4889,14 @@ async def handle_menu_choice(choice: str) -> bool:
         update_ytdlp()
     
     elif choice == "16":
-        # Namu AI Agent — Sub-menu: UI or CLI
-        if not HAS_NAMU_AI and not HAS_NAMU_UI:
-            safe_print("\n  [X] Namu AI Agent not available.")
-            safe_print("      Ensure namu_ai.py is present and aiohttp is installed.")
+        # Keon AI Agent — Sub-menu: UI or CLI
+        if not HAS_KEON_AI and not HAS_KEON_UI:
+            safe_print("\n  [X] Keon AI Agent not available.")
+            safe_print("      Ensure keon_ai.py is present and aiohttp is installed.")
             safe_print("      Install: pip install aiohttp")
         else:
             safe_print("""
-  NAMU AI AGENT:
+  KEON AI AGENT:
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     1.  🌐 Web UI    (Opens in Browser)
     2.  ⌨️  CLI Chat   (Terminal Mode)
@@ -4879,19 +4905,19 @@ async def handle_menu_choice(choice: str) -> bool:
 """)
             sub = get_input("  Select mode").strip()
             if sub == "1":
-                if HAS_NAMU_UI:
-                    run_namu_ui()
+                if HAS_KEON_UI:
+                    run_keon_ui()
                     display_banner()
                 else:
                     safe_print("\n  [X] Web UI module not available.")
-                    safe_print("      Ensure namu_ui.py is present.")
+                    safe_print("      Ensure keon_ui.py is present.")
             elif sub == "2":
-                if HAS_NAMU_AI:
-                    await run_namu_ai_chat()
+                if HAS_KEON_AI:
+                    await run_keon_ai_chat()
                     display_banner()
                 else:
                     safe_print("\n  [X] CLI Chat not available.")
-                    safe_print("      Ensure namu_ai.py is present.")
+                    safe_print("      Ensure keon_ai.py is present.")
     
     elif choice == "17":
         # SpiderFoot OSINT Automation
@@ -4901,6 +4927,15 @@ async def handle_menu_choice(choice: str) -> bool:
         else:
             safe_print("\n  [X] SpiderFoot tool not available.")
             safe_print("      Ensure spiderfoot_tool.py is present.")
+
+    elif choice == "18":
+        # God's Eye View 3D Geospatial Intelligence & Spy-Satellite Suite
+        if HAS_GODS_EYE_TOOL:
+            await run_gods_eye_cli()
+            display_banner()
+        else:
+            safe_print("\n  [X] God's Eye View tool not available.")
+            safe_print("      Ensure gods_eye_view.py is present.")
 
     else:
         safe_print("Invalid choice")

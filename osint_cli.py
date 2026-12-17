@@ -276,6 +276,7 @@ class MenuOption(str, Enum):
     BROWSE_FOLDER = "39"
     POWERFUL_SCANNER = "40"
     SPIDERFOOT = "41"
+    GODS_EYE = "42"
 
 class OSINT_CLI:
     """Dedicated OSINT Command Line Interface"""
@@ -309,7 +310,7 @@ class OSINT_CLI:
             MenuOption.THREAT_INTEL: lambda: self._handle_tools("threat_intelligence", "Threat Intelligence"),
             MenuOption.MALWARE_ANALYSIS: lambda: self._handle_tools("malware_analysis", "Malware Analysis"),
             MenuOption.EXPLOITS: lambda: self._handle_tools("exploits_advisories", "Exploits & Advisories"),
-            MenuOption.DARK_WEB: lambda: self._handle_tools("dark_web", "Dark Web"),
+            MenuOption.DARK_WEB: self._handle_dark_web,
             MenuOption.CRYPTO: lambda: self._handle_tools("digital_currency", "Digital Currency"),
             MenuOption.GOOGLE_DORKS: self._handle_google_dorks,
             MenuOption.ENCODE_DECODE: self._handle_encode_decode,
@@ -328,6 +329,7 @@ class OSINT_CLI:
             MenuOption.BROWSE_FOLDER: self._handle_browse_folder,
             MenuOption.POWERFUL_SCANNER: self._handle_powerful_scanner,
             MenuOption.SPIDERFOOT: self._handle_spiderfoot,
+            MenuOption.GODS_EYE: self._handle_gods_eye,
         }
 
     async def _get_engine(self) -> OSINTEngine:
@@ -373,7 +375,7 @@ class OSINT_CLI:
     2.  IP Address Lookup    (Geolocation, Reverse DNS, Abuse)
     3.  Email Intelligence   (Validation, Gravatar, Profiles)
     4.  Username Search      (35+ Platforms Live Check)
-    5.  Phone Number OSINT   (NumVerify: Carrier, Location, Line Type)
+    5.  Phone Number OSINT   (PhoneInfoga v3: Local, OVH, Dorks, NumVerify)
     6.  Full Auto-Recon      (Auto-detect target, run all modules)
 
   SEARCH & SOCIAL:
@@ -411,7 +413,7 @@ class OSINT_CLI:
    25.  Google Dorking       (Advanced Search Queries)
    26.  Encoding / Decoding  (Base64, Hex, ROT13, Hashes)
    27.  Search Engines       (Google, Bing, Yandex, Ahmia)
-   28.  AI Tools             (Dolphin Mistral, Trinity, Serper, SearXNG)
+   28.  AI Tools             (Nemotron Ultra 550B, Llama 3.3 70B, Serper, SearXNG)
    29.  OpSec Tools          (Tor, VPN, Encryption)
    30.  Archives             (Wayback Machine, Cache)
    31.  Translation          (Google, DeepL, Yandex)
@@ -431,6 +433,7 @@ class OSINT_CLI:
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    40.  POWERFUL SCANNER     (Email+Username+Phone → Full Intel)
    41.  SpiderFoot Scan      (Auto-detect target, deep scan)
+   42.  God's Eye View       (3D Spy-Satellite & Live Geospatial Intel)
 
     0.  Back to Main Menu
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -534,12 +537,65 @@ class OSINT_CLI:
             safe_print(f"\n  [OK] Saved: {fp}")
 
     async def _handle_phone_osint(self):
-        phone = get_validated_input("Enter phone number (with country code)", _validate_phone, "Invalid phone format")
-        if phone:
+        safe_print("\n  [PhoneInfoga v3] 1. Single number scan  |  2. Batch scan from file")
+        mode = get_input("Select mode", "1")
+        if mode == "2":
+            path = get_input("Enter path to text file (one phone number per line)")
+            if not path or not os.path.exists(path):
+                safe_print("  [X] File not found")
+                return
+            with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                phones = [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+            if not phones:
+                safe_print("  [X] No numbers found in file")
+                return
+            run_live = confirm("Run live web footprint search for each number?")
             engine = await self._get_engine()
-            result = await engine.phone_osint(phone)
+            safe_print(f"\n  Running PhoneInfoga v3 batch scan on {len(phones)} number(s)...")
+            batch = await engine.phoneinfoga_batch_scan(phones, run_live_search=run_live)
+            safe_print(f"  Completed: {batch.get('succeeded', 0)}/{batch.get('total', 0)} succeeded")
+            batch_res = OSINTResult(category="PhoneInfoga Batch OSINT", query=os.path.basename(path), data=batch)
+            self._all_results.append(batch_res)
+            fp = await _save_result_async(batch_res, "recon/phones")
+            safe_print(f"  [OK] Batch report saved: {fp}")
+            return
+
+        phone = get_validated_input("Enter phone number (with country code, e.g. +14158586273)", _validate_phone, "Invalid phone format")
+        if phone:
+            run_live = confirm("Include live web dork footprinting? (recommended)")
+            engine = await self._get_engine()
+            result = await engine.phone_osint(phone, run_live_search=run_live)
             self._all_results.append(result)
-            paged_print(result.summary())
+            try:
+                if result.data.get('phoneinfoga'):
+                    d = result.data
+                    safe_print(f"\n  {'='*60}")
+                    safe_print(f"  PHONEINFOGA v3 REPORT  |  {d.get('e164', phone)}")
+                    safe_print(f"  {'='*60}")
+                    safe_print(f"  Valid / Possible : {d.get('valid')} / {d.get('possible')}")
+                    safe_print(f"  Country / Code   : {d.get('country', '')} [{d.get('country_iso', '')}] ({d.get('country_code', '')})")
+                    safe_print(f"  Location         : {d.get('location') or 'N/A'}")
+                    safe_print(f"  Carrier          : {d.get('carrier') or 'Unknown'}")
+                    safe_print(f"  Line Type        : {d.get('line_type') or 'UNKNOWN'}")
+                    safe_print(f"  Timezones        : {', '.join(d.get('timezones') or []) or 'N/A'}")
+                    risk = d.get('risk_assessment', {})
+                    safe_print(f"  Risk Assessment  : {risk.get('risk_score', 0)}/100 ({risk.get('risk_level', 'LOW')})")
+                    if risk.get('risk_factors'):
+                        for rf in risk['risk_factors']:
+                            safe_print(f"    - {rf}")
+                    if d.get('ovh'):
+                        ovh = d['ovh']
+                        safe_print(f"  OVH Telecom      : Found={ovh.get('found')} | City={ovh.get('city', '')} | Range={ovh.get('number_range', '')}")
+                    live = d.get('live_footprints') or {}
+                    if live.get('items'):
+                        safe_print(f"  Live Web Hits    : {live.get('result_count', 0)} ({', '.join(live.get('backends_used', []))})")
+                        for it in live['items'][:6]:
+                            safe_print(f"    * {it.get('title', '')[:55]} -> {it.get('url', '')}")
+                    safe_print(f"  Dorks Generated  : {(d.get('dorks') or {}).get('total_dorks', 0)}")
+                else:
+                    paged_print(result.summary())
+            except Exception:
+                paged_print(result.summary())
             fp = await _save_result_async(result, "recon/phones")
             safe_print(f"\n  [OK] Saved: {fp}")
 
@@ -917,7 +973,7 @@ class OSINT_CLI:
         import os as _os
         api_key = _os.environ.get('OPENROUTER_API_KEY', '')
         if api_key and api_key != 'sk-or-v1-your-key-here':
-            if confirm("\n  Run AI analysis on scan results? (Dolphin Mistral / Trinity)"):
+            if confirm("\n  Run AI analysis on scan results? (Nemotron Ultra 550B / Llama 3.3 70B)"):
                 safe_print(f"\n  Generating AI intelligence summary...")
                 all_data = {}
                 for name, res in results.items():
@@ -956,6 +1012,26 @@ class OSINT_CLI:
         paged_print(result.summary())
         fp = await _save_result_async(result, f"spiderfoot/{detected}")
         safe_print(f"\n  [OK] Saved: {fp}")
+
+    async def _handle_dark_web(self):
+        """Interactive Robin Dark Web OSINT Intelligence Engine."""
+        try:
+            import robin_darkweb_engine
+            await robin_darkweb_engine.run_robin_cli()
+            self.print_header()
+        except Exception as e:
+            safe_print(f"\n  [X] Robin Dark Web engine error: {e}")
+            safe_print("      Falling back to static tool list...")
+            self._handle_tools("dark_web", "Dark Web")
+
+    async def _handle_gods_eye(self):
+        try:
+            import gods_eye_view
+            await gods_eye_view.run_gods_eye_cli()
+            self.print_header()
+        except ImportError:
+            safe_print("\n  [X] God's Eye View module not available.")
+            safe_print("      Ensure gods_eye_view.py is present.")
 
 
 # =============================================================================

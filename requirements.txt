@@ -22,6 +22,7 @@ tqdm>=4.66.0
 # Environment / API keys
 python-dotenv>=1.0.0
 sherlock-project>=0.14.3
+phonenumbers>=8.13.0
 
 # Web Scraping framework
 scrapling[all]>=0.4

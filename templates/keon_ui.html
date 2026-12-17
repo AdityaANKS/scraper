@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KEON AI — Autonomous Intelligence & Research Command Center</title>
+    <meta name="description" content="Next-Gen Autonomous Intelligence, Continuous Memory (MemPalace), Autonomous Browser Agent, 3D Geospatial God's Eye View & OSINT Suite.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-void: #070B14;
+            --bg-surface: #0E1626;
+            --bg-surface-elevated: #141F36;
+            --bg-surface-glass: rgba(14, 22, 38, 0.75);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(0, 240, 255, 0.25);
+            --primary: #00F0FF;
+            --primary-glow: rgba(0, 240, 255, 0.15);
+            --primary-dark: #00B8C4;
+            --accent-purple: #8B5CF6;
+            --accent-purple-glow: rgba(139, 92, 246, 0.2);
+            --accent-amber: #F59E0B;
+            --accent-emerald: #10B981;
+            --accent-rose: #F43F5E;
+            --text-primary: #F8FAFC;
+            --text-secondary: #94A3B8;
+            --text-muted: #64748B;
+            --font-main: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-heading: 'Space Grotesk', sans-serif;
+            --font-mono: 'DM Mono', monospace;
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --radius-full: 9999px;
+            --transition-smooth: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            font-family: var(--font-main);
+            background-color: var(--bg-void);
+            color: var(--text-primary);
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* SVG Icon Utilities */
+        .icon {
+            width: 18px;
+            height: 18px;
+            display: inline-block;
+            vertical-align: middle;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+        .icon-sm { width: 14px; height: 14px; }
+        .icon-lg { width: 22px; height: 22px; }
+
+        /* App Container Layout */
+        .app-container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            background: radial-gradient(circle at 10% 20%, rgba(139, 92, 246, 0.05) 0%, transparent 40%),
+                        radial-gradient(circle at 90% 80%, rgba(0, 240, 255, 0.04) 0%, transparent 40%),
+                        var(--bg-void);
+        }
+
+        /* Left Navigation Rail */
+        .nav-rail {
+            width: 240px;
+            background: var(--bg-surface);
+            border-right: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 50;
+            backdrop-filter: blur(16px);
+        }
+
+        .brand-header {
+            padding: 20px 18px 16px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo-hex {
+            width: 38px;
+            height: 38px;
+            background: linear-gradient(135deg, var(--primary), var(--accent-purple));
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #000;
+            box-shadow: 0 0 16px var(--primary-glow);
+            font-weight: 700;
+        }
+
+        .brand-text h1 {
+            font-family: var(--font-heading);
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand-badge {
+            font-size: 9px;
+            text-transform: uppercase;
+            font-weight: 700;
+            padding: 2px 6px;
+            background: var(--primary-glow);
+            color: var(--primary);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius-full);
+            letter-spacing: 0.5px;
+        }
+
+        .brand-subtitle {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Navigation Links */
+        .nav-sections {
+            flex: 1;
+            padding: 16px 12px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 10px 12px 6px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all var(--transition-smooth);
+            border: 1px solid transparent;
+            position: relative;
+        }
+
+        .nav-item:hover {
+            color: var(--text-primary);
+            background: var(--bg-surface-elevated);
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+            background: var(--primary-glow);
+            border-color: var(--border-glow);
+            font-weight: 600;
+        }
+
+        .nav-item.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 25%;
+            height: 50%;
+            width: 3px;
+            background: var(--primary);
+            border-radius: 0 4px 4px 0;
+            box-shadow: 0 0 8px var(--primary);
+        }
+
+        .nav-badge-pill {
+            margin-left: auto;
+            font-size: 10px;
+            padding: 2px 7px;
+            border-radius: var(--radius-full);
+            background: var(--bg-void);
+            color: var(--text-muted);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .nav-item.active .nav-badge-pill {
+            background: var(--primary);
+            color: #000;
+            font-weight: 700;
+        }
+
+        /* Nav Footer / System Status */
+        .nav-footer {
+            padding: 14px 16px;
+            border-top: 1px solid var(--border-subtle);
+            background: rgba(7, 11, 20, 0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-emerald);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+            animation: pulse-glow 2s infinite;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 12px rgba(16, 185, 129, 0.9); }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+
+        .model-selector-compact {
+            width: 100%;
+            padding: 7px 10px;
+            background: var(--bg-void);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-size: 11px;
+            font-family: var(--font-mono);
+            outline: none;
+            cursor: pointer;
+            transition: border var(--transition-smooth);
+        }
+
+        .model-selector-compact:focus {
+            border-color: var(--primary);
+        }
+
+        /* Main Workspace Stage */
+        .stage-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Top Header Control Bar */
+        .control-header {
+            height: 60px;
+            background: var(--bg-surface-glass);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            backdrop-filter: blur(12px);
+            z-index: 40;
+        }
+
+        .header-title-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-title {
+            font-family: var(--font-heading);
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .header-tag {
+            font-size: 11px;
+            padding: 3px 8px;
+            background: var(--bg-surface-elevated);
+            color: var(--primary);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius-sm);
+            font-family: var(--font-mono);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 14px;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 500;
+            font-family: var(--font-main);
+            cursor: pointer;
+            transition: all var(--transition-smooth);
+        }
+
+        .action-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--primary);
+            color: #fff;
+        }
+
+        .action-btn.primary {
+            background: linear-gradient(135deg, var(--primary), #00A3FF);
+            color: #000;
+            font-weight: 600;
+            border: none;
+            box-shadow: 0 0 16px var(--primary-glow);
+        }
+
+        .action-btn.primary:hover {
+            box-shadow: 0 0 24px rgba(0, 240, 255, 0.4);
+            transform: translateY(-1px);
+        }
+
+        /* Workspace Tab Content Panes */
+        .workspace-pane {
+            flex: 1;
+            display: none;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .workspace-pane.active {
+            display: flex;
+        }
+
+        /* ==========================================================================
+           TAB 1: CHAT & AUTONOMOUS COPILOT
+           ========================================================================== */
+        .chat-layout {
+            display: flex;
+            flex: 1;
+            height: 100%;
+            width: 100%;
+        }
+
+        .chat-main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            position: relative;
+        }
+
+        .messages-scroll-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .messages-scroll-area::-webkit-scrollbar {
+            width: 6px;
+        }
+        .messages-scroll-area::-webkit-scrollbar-thumb {
+            background: var(--bg-surface-elevated);
+            border-radius: var(--radius-full);
+        }
+
+        /* Message Cards */
+        .msg-row {
+            display: flex;
+            gap: 16px;
+            max-width: 860px;
+            width: 100%;
+            animation: fadeIn 0.25s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg-row.user {
+            margin-left: auto;
+            flex-direction: row-reverse;
+        }
+
+        .msg-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .msg-row.agent .msg-avatar {
+            background: linear-gradient(135deg, var(--primary), var(--accent-purple));
+            color: #000;
+            box-shadow: 0 0 12px var(--primary-glow);
+        }
+
+        .msg-row.user .msg-avatar {
+            background: var(--bg-surface-elevated);
+            color: var(--text-primary);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .msg-bubble {
+            flex: 1;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 16px 20px;
+            line-height: 1.6;
+            font-size: 14px;
+            color: var(--text-primary);
+            position: relative;
+        }
+
+        .msg-row.user .msg-bubble {
+            background: linear-gradient(135deg, #1E293B, #0F172A);
+            border-color: rgba(0, 240, 255, 0.2);
+        }
+
+        .msg-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .msg-author {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .msg-row.user .msg-author {
+            color: var(--text-secondary);
+        }
+
+        /* Tool Execution Badges & Thought Accordion */
+        .thought-card {
+            background: rgba(139, 92, 246, 0.08);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            color: #DDD6FE;
+        }
+
+        .thought-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            color: var(--accent-purple);
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 10px;
+        }
+
+        .tool-badge-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius-sm);
+            font-size: 11px;
+            font-family: var(--font-mono);
+            color: var(--primary);
+            margin-bottom: 12px;
+        }
+
+        .tool-spinner {
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--border-subtle);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Markdown Code Styles */
+        .msg-bubble pre {
+            background: #060911;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            margin: 10px 0;
+            overflow-x: auto;
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            color: #38BDF8;
+        }
+
+        .msg-bubble code {
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            background: rgba(0, 240, 255, 0.08);
+            padding: 2px 5px;
+            border-radius: 4px;
+            color: var(--primary);
+        }
+
+        .msg-bubble p {
+            margin-bottom: 8px;
+        }
+        .msg-bubble p:last-child {
+            margin-bottom: 0;
+        }
+
+        /* Chat Input Dock */
+        .chat-input-dock {
+            padding: 16px 32px 24px;
+            background: linear-gradient(to top, var(--bg-void) 80%, transparent);
+        }
+
+        .quick-suggestions-bar {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            margin-bottom: 6px;
+        }
+
+        .suggestion-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-full);
+            color: var(--text-secondary);
+            font-size: 11px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all var(--transition-smooth);
+        }
+
+        .suggestion-pill:hover {
+            color: var(--primary);
+            border-color: var(--border-glow);
+            background: var(--bg-surface-elevated);
+        }
+
+        .input-box-container {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 10px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: var(--shadow-glass);
+            transition: border var(--transition-smooth);
+        }
+
+        .input-box-container:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-glow);
+        }
+
+        .chat-textarea {
+            width: 100%;
+            min-height: 44px;
+            max-height: 140px;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            font-size: 14px;
+            resize: none;
+            line-height: 1.5;
+        }
+
+        .input-action-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .input-tool-toggles {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tool-icon-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            padding: 6px;
+            cursor: pointer;
+            transition: all var(--transition-smooth);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tool-icon-btn:hover {
+            color: var(--primary);
+            background: var(--bg-surface);
+        }
+
+        .send-btn {
+            padding: 8px 18px;
+            background: linear-gradient(135deg, var(--primary), #00A3FF);
+            color: #000;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all var(--transition-smooth);
+        }
+
+        .send-btn:hover {
+            box-shadow: 0 0 16px var(--primary-glow);
+            transform: scale(1.02);
+        }
+
+        /* Right Side Activity Drawer */
+        .chat-activity-drawer {
+            width: 280px;
+            background: var(--bg-surface);
+            border-left: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 16px;
+            overflow-y: auto;
+        }
+
+        .activity-card {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 14px;
+        }
+
+        .activity-card-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* ==========================================================================
+           TAB 2: AUTONOMOUS BROWSER NAVIGATION CONSOLE
+           ========================================================================== */
+        .browser-layout {
+            display: flex;
+            flex: 1;
+            height: 100%;
+            width: 100%;
+        }
+
+        .browser-viewport-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #050811;
+            border-right: 1px solid var(--border-subtle);
+        }
+
+        .browser-url-bar {
+            height: 52px;
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            gap: 10px;
+        }
+
+        .browser-nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 6px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        .browser-nav-btn:hover {
+            color: var(--text-primary);
+            background: var(--bg-surface-elevated);
+        }
+
+        .browser-address-input {
+            flex: 1;
+            height: 34px;
+            background: var(--bg-void);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 0 12px;
+            color: var(--primary);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            outline: none;
+        }
+        .browser-address-input:focus {
+            border-color: var(--primary);
+        }
+
+        .browser-screen-frame {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: auto;
+            position: relative;
+        }
+
+        .browser-screenshot-canvas {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+            background: #111;
+        }
+
+        .browser-empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .browser-side-inspector {
+            width: 340px;
+            background: var(--bg-surface);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .inspector-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-subtle);
+            background: var(--bg-surface-elevated);
+        }
+
+        .insp-tab-btn {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all var(--transition-smooth);
+        }
+
+        .insp-tab-btn.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+            background: var(--bg-surface);
+        }
+
+        .inspector-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            line-height: 1.6;
+        }
+
+        /* ==========================================================================
+           TAB 3: MEMPALACE HIERARCHICAL LOCI EXPLORER
+           ========================================================================== */
+        .palace-layout {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            padding: 24px 32px;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .palace-stats-banner {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .stat-box {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--accent-purple));
+        }
+
+        .stat-num {
+            font-family: var(--font-heading);
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .palace-wings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+        }
+
+        .wing-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: all var(--transition-smooth);
+        }
+
+        .wing-card:hover {
+            border-color: var(--border-glow);
+            box-shadow: 0 4px 20px rgba(0, 240, 255, 0.08);
+        }
+
+        .wing-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .wing-title {
+            font-family: var(--font-heading);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .room-tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .room-tag {
+            font-size: 11px;
+            font-family: var(--font-mono);
+            padding: 4px 10px;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .room-tag.protected {
+            border-color: rgba(245, 158, 11, 0.4);
+            color: var(--accent-amber);
+            background: rgba(245, 158, 11, 0.08);
+        }
+
+        /* ==========================================================================
+           TAB 4: GOD'S EYE VIEW (3D GEOSPATIAL RADAR)
+           ========================================================================== */
+        .godseye-layout {
+            display: flex;
+            flex: 1;
+            height: 100%;
+            width: 100%;
+            position: relative;
+        }
+
+        #godseye-map {
+            flex: 1;
+            height: 100%;
+            background: #020409;
+            z-index: 10;
+        }
+
+        .godseye-hud-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 320px;
+            background: var(--bg-surface-glass);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            backdrop-filter: blur(16px);
+            z-index: 20;
+            box-shadow: var(--shadow-glass);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .hud-title {
+            font-family: var(--font-heading);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .layer-toggle-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all var(--transition-smooth);
+        }
+
+        .layer-toggle-btn.active {
+            border-color: var(--primary);
+            background: var(--primary-glow);
+            color: var(--primary);
+        }
+
+        /* ==========================================================================
+           TAB 5: OSINT & RECONNAISSANCE MATRIX
+           ========================================================================== */
+        .osint-layout {
+            display: flex;
+            flex: 1;
+            padding: 24px 32px;
+            gap: 24px;
+            overflow-y: auto;
+        }
+
+        .osint-input-card {
+            width: 360px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .osint-results-card {
+            flex: 1;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-input {
+            height: 38px;
+            background: var(--bg-void);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 0 12px;
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+        }
+        .form-input:focus {
+            border-color: var(--primary);
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 999;
+        }
+
+        .toast-item {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius-md);
+            padding: 12px 18px;
+            color: var(--text-primary);
+            font-size: 12px;
+            box-shadow: var(--shadow-glass);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        
+        <!-- Left Navigation Rail -->
+        <aside class="nav-rail">
+            <div class="brand-header">
+                <div class="brand-logo-hex">K</div>
+                <div class="brand-text">
+                    <h1>KEON AI <span class="brand-badge">V2.0</span></h1>
+                    <div class="brand-subtitle">Autonomous Research & Intel</div>
+                </div>
+            </div>
+
+            <nav class="nav-sections">
+                <div class="nav-label">Core Modules</div>
+                <a class="nav-item active" data-tab="chat-pane" onclick="switchTab('chat-pane')">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    <span>Copilot Chat</span>
+                    <span class="nav-badge-pill">AI</span>
+                </a>
+                <a class="nav-item" data-tab="browser-pane" onclick="switchTab('browser-pane')">
+                    <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                    <span>Browser Agent</span>
+                    <span class="nav-badge-pill">CDP</span>
+                </a>
+                <a class="nav-item" data-tab="palace-pane" onclick="switchTab('palace-pane')">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v4"/><path d="M12 14v4"/><path d="M16 14v4"/></svg>
+                    <span>MemPalace Memory</span>
+                    <span class="nav-badge-pill">Loci</span>
+                </a>
+                <a class="nav-item" data-tab="godseye-pane" onclick="switchTab('godseye-pane')">
+                    <svg class="icon" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                    <span>God's Eye View</span>
+                    <span class="nav-badge-pill">3D</span>
+                </a>
+                <a class="nav-item" data-tab="osint-pane" onclick="switchTab('osint-pane')">
+                    <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <span>OSINT & Scraper</span>
+                    <span class="nav-badge-pill">Matrix</span>
+                </a>
+            </nav>
+
+            <div class="nav-footer">
+                <div class="status-indicator">
+                    <div class="pulse-dot"></div>
+                    <span>Continuous Memory Active</span>
+                </div>
+                <select id="global-model-select" class="model-selector-compact" onchange="changeModel(this.value)">
+                    <option value="nvidia">NVIDIA Llama 3.2 90B Vision</option>
+                    <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B (OpenRouter)</option>
+                    <option value="google/gemma-4-31b-it:free">Gemma 4 31B IT (OpenRouter)</option>
+                    <option value="qwen/qwen3-coder:free">Qwen 3 Coder (OpenRouter)</option>
+                </select>
+            </div>
+        </aside>
+
+        <!-- Main Stage Stage -->
+        <main class="stage-container">
+            <!-- Top Control Bar -->
+            <header class="control-header">
+                <div class="header-title-group">
+                    <span id="current-pane-title" class="header-title">Autonomous Intelligence Copilot</span>
+                    <span class="header-tag" id="current-pane-tag">AGENT READY</span>
+                </div>
+                <div class="header-actions">
+                    <button class="action-btn" onclick="triggerProactiveSuggestions()">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>
+                        <span>Proactive Guidance</span>
+                    </button>
+                    <button class="action-btn" onclick="clearCurrentHistory()">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        <span>Clear</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- TAB 1: COPILOT CHAT PANE -->
+            <div id="chat-pane" class="workspace-pane active">
+                <div class="chat-layout">
+                    <div class="chat-main-area">
+                        <div class="messages-scroll-area" id="chat-messages-container">
+                            <div class="msg-row agent">
+                                <div class="msg-avatar">K</div>
+                                <div class="msg-bubble">
+                                    <div class="msg-header">
+                                        <span class="msg-author">Keon AI</span>
+                                        <span>Continuous Memory Active</span>
+                                    </div>
+                                    <p>Hello! I am <strong>Keon AI</strong>, your personal intelligence & research agent. I recall our past conversations through MemPalace, browse websites autonomously using Chromium, track global satellites & flights in 3D, and execute OSINT sweeps.</p>
+                                    <p>How can I assist your mission today?</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Chat Input Dock -->
+                        <div class="chat-input-dock">
+                            <div class="quick-suggestions-bar">
+                                <div class="suggestion-pill" onclick="sendQuickPrompt('Whats happening in India right now?')">
+                                    🇮🇳 India Current Events
+                                </div>
+                                <div class="suggestion-pill" onclick="sendQuickPrompt('What did we talk about in our previous conversation?')">
+                                    🏛️ Recall Past Conversations
+                                </div>
+                                <div class="suggestion-pill" onclick="sendQuickPrompt('/browser Navigate to news.ycombinator.com and summarize the top 3 stories')">
+                                    🌐 Autonomous Browser Task
+                                </div>
+                                <div class="suggestion-pill" onclick="sendQuickPrompt('/suggest')">
+                                    💡 Proactive Suggestions
+                                </div>
+                            </div>
+
+                            <div class="input-box-container">
+                                <textarea id="chat-user-input" class="chat-textarea" placeholder="Ask Keon AI anything... (Type /browser, /palace, /suggest, /model)" onkeydown="handleInputKey(event)"></textarea>
+                                <div class="input-action-bar">
+                                    <div class="input-tool-toggles">
+                                        <button class="tool-icon-btn" title="Attach Document / Media" onclick="document.getElementById('file-upload-input').click()">
+                                            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                                        </button>
+                                        <input type="file" id="file-upload-input" style="display:none" onchange="handleFileUpload(event)">
+                                        <span id="attached-file-badge" style="font-size:11px; color:var(--primary); font-family:var(--font-mono); display:none;"></span>
+                                    </div>
+                                    <button class="send-btn" onclick="submitUserMessage()">
+                                        <span>Send</span>
+                                        <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Side Activity Drawer -->
+                    <aside class="chat-activity-drawer">
+                        <div class="activity-card">
+                            <div class="activity-card-title">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                <span>Active Directives</span>
+                            </div>
+                            <div style="font-size:12px; color:var(--text-secondary); line-height:1.5;">
+                                • Token Optimization: Active<br>
+                                • Protected Memory: Enabled<br>
+                                • Fallback Model: Auto Failover
+                            </div>
+                        </div>
+
+                        <div class="activity-card">
+                            <div class="activity-card-title">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 21h18M3 10h18M5 6l7-3 7 3"/></svg>
+                                <span>MemPalace Quick Stats</span>
+                            </div>
+                            <div id="quick-palace-stats-sidebar" style="font-size:12px; color:var(--text-secondary); line-height:1.5;">
+                                Loading memory index...
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+            </div>
+
+            <!-- TAB 2: AUTONOMOUS BROWSER PANE -->
+            <div id="browser-pane" class="workspace-pane">
+                <div class="browser-layout">
+                    <div class="browser-viewport-area">
+                        <div class="browser-url-bar">
+                            <button class="browser-nav-btn" title="Back"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+                            <button class="browser-nav-btn" title="Reload"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+                            <input type="text" id="browser-target-url" class="browser-address-input" placeholder="Enter target URL or web prompt..." value="https://news.ycombinator.com">
+                            <button class="action-btn primary" onclick="runBrowserNavigation()">Navigate</button>
+                        </div>
+
+                        <div class="browser-screen-frame">
+                            <div id="browser-viewport-content" class="browser-empty-state">
+                                <svg class="icon icon-lg" style="width:48px; height:48px; color:var(--primary);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                                <div>Enter a URL or launch an autonomous browser task.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <aside class="browser-side-inspector">
+                        <div class="inspector-tabs">
+                            <div class="insp-tab-btn active">Action Timeline</div>
+                            <div class="insp-tab-btn">CDP Logs</div>
+                        </div>
+                        <div class="inspector-content" id="browser-inspector-logs">
+                            [0.00s] Chromium agent ready.<br>
+                            [0.00s] Chrome DevTools Protocol listener active.
+                        </div>
+                    </aside>
+                </div>
+            </div>
+
+            <!-- TAB 3: MEMPALACE HIERARCHICAL LOCI PANE -->
+            <div id="palace-pane" class="workspace-pane">
+                <div class="palace-layout">
+                    <div class="palace-stats-banner">
+                        <div class="stat-box">
+                            <div class="stat-num" id="palace-total-count">--</div>
+                            <div class="stat-label">Total Memories</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-num">92%</div>
+                            <div class="stat-label">Token Savings</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-num">👑 Protected</div>
+                            <div class="stat-label">User Personality</div>
+                        </div>
+                        <div class="stat-box">
+                            <button class="action-btn primary" style="margin-top:4px;" onclick="triggerConsolidation()">Compact & Consolidate</button>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:12px;">
+                        <input type="text" id="palace-search-query" class="form-input" style="flex:1;" placeholder="Search MemPalace semantic memories (Vector Cosine + FTS5 BM25)..." onkeydown="if(event.key==='Enter') searchMemPalace()">
+                        <button class="action-btn" onclick="searchMemPalace()">Search Loci</button>
+                    </div>
+
+                    <div class="palace-wings-grid" id="palace-wings-display">
+                        <!-- Wings loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: GOD'S EYE VIEW PANE -->
+            <div id="godseye-pane" class="workspace-pane">
+                <div class="godseye-layout">
+                    <div id="godseye-map"></div>
+                    <div class="godseye-hud-panel">
+                        <div class="hud-title">
+                            <span>🛰️ GOD'S EYE VIEW HUD</span>
+                            <span class="brand-badge">LIVE 3D & OSM</span>
+                        </div>
+
+                        <!-- OpenStreetMap Geocoding Search -->
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="godseye-geo-search" class="form-input" style="height:32px; font-size:11px; flex:1;" placeholder="Search location (OSM Nominatim)..." onkeydown="if(event.key==='Enter') searchOsmLocation()">
+                            <button class="action-btn" style="padding:4px 10px; font-size:11px;" onclick="searchOsmLocation()">Go</button>
+                        </div>
+
+                        <!-- Map Layer Selector -->
+                        <div class="form-group" style="gap:4px;">
+                            <label class="form-label" style="font-size:10px;">Base Tile Layer</label>
+                            <select id="map-tile-select" class="form-input" style="height:30px; font-size:11px;" onchange="switchMapTileLayer(this.value)">
+                                <option value="osm">🗺️ OpenStreetMap (Official Free)</option>
+                                <option value="carto" selected>🌑 CartoDB Dark Matter</option>
+                                <option value="osm_hot">🌍 OpenStreetMap Humanitarian</option>
+                                <option value="topo">⛰️ OpenTopoMap Topographic</option>
+                                <option value="esri">🛰️ Esri World Satellite</option>
+                            </select>
+                        </div>
+
+                        <!-- Telemetry Layer Toggles -->
+                        <div class="layer-toggle-btn active" id="layer-satellites" onclick="toggleGodsEyeLayer('satellites')">
+                            <span>🛰️ Orbital Satellites (ISS)</span>
+                            <span id="count-satellites" style="font-family:var(--font-mono); font-size:11px;">Active</span>
+                        </div>
+                        <div class="layer-toggle-btn active" id="layer-flights" onclick="toggleGodsEyeLayer('flights')">
+                            <span>✈️ Aircraft Radar (OpenSky ADS-B)</span>
+                            <span id="count-flights" style="font-family:var(--font-mono); font-size:11px;">Tracking</span>
+                        </div>
+                        <div class="layer-toggle-btn active" id="layer-cctv" onclick="toggleGodsEyeLayer('cctv')">
+                            <span>📷 City Traffic CCTV Cameras</span>
+                            <span id="count-cctv" style="font-family:var(--font-mono); font-size:11px;">Feeds</span>
+                        </div>
+                        <div class="layer-toggle-btn active" id="layer-earthquakes" onclick="toggleGodsEyeLayer('earthquakes')">
+                            <span>🌋 Seismic Earthquake Events</span>
+                            <span id="count-earthquakes" style="font-family:var(--font-mono); font-size:11px;">USGS</span>
+                        </div>
+                        <div class="layer-toggle-btn" id="layer-pois" onclick="scanNearbyOsmPois()">
+                            <span>🏥 Tactical Infrastructure (OSM Overpass)</span>
+                            <span id="count-pois" style="font-family:var(--font-mono); font-size:11px;">Scan</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: OSINT & RECON MATRIX PANE -->
+            <div id="osint-pane" class="workspace-pane">
+                <div class="osint-layout">
+                    <div class="osint-input-card">
+                        <div class="brand-text">
+                            <h2 style="font-size:15px; font-family:var(--font-heading); color:#fff;">Target Reconnaissance</h2>
+                            <div class="brand-subtitle">Domain, IP, Phone & Username Sweeps</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Target Type</label>
+                            <select id="osint-target-type" class="form-input">
+                                <option value="domain">Domain Recon (WHOIS, DNS)</option>
+                                <option value="ip">IP Intelligence & Geolocation</option>
+                                <option value="username">Username Sweep (Sherlock 400+)</option>
+                                <option value="phone">Phone OSINT (PhoneInfoga v3 + NumVerify)</option>
+                                <option value="scrape">Stealth Web Scraper (Cloudflare Bypass)</option>
+                                <option value="darkweb">🕵️ Dark Web OSINT (Robin Onion Recon)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Target Value</label>
+                            <input type="text" id="osint-target-val" class="form-input" placeholder="e.g. example.com, 8.8.8.8, username, +14158586273">
+                        </div>
+
+                        <button class="action-btn primary" onclick="runOsintScan()">Execute Scan</button>
+                    </div>
+
+                    <div class="osint-results-card">
+                        <div class="brand-text" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                            <h2 style="font-size:15px; font-family:var(--font-heading); color:#fff;">Intelligence Dossier & Results</h2>
+                            <button class="action-btn" onclick="exportOsintReport()">Export HTML Report</button>
+                        </div>
+                        <pre id="osint-results-display" style="flex:1; background:#050811; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:14px; font-family:var(--font-mono); font-size:12px; color:#38BDF8; overflow:auto;">
+Ready. Select target type and execute scan.
+                        </pre>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Toast Notification Hub -->
+    <div class="toast-container" id="toast-hub"></div>
+
+    <script>
+        // State Management
+        let currentTabId = 'chat-pane';
+        let isGenerating = false;
+        let godsEyeMap = null;
+        let godsEyeMarkers = { satellites: [], flights: [], cctv: [], earthquakes: [] };
+
+        // Tab Navigation
+        function switchTab(tabId) {
+            currentTabId = tabId;
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-tab') === tabId);
+            });
+            document.querySelectorAll('.workspace-pane').forEach(el => {
+                el.classList.toggle('active', el.id === tabId);
+            });
+
+            const titleMap = {
+                'chat-pane': ['Autonomous Intelligence Copilot', 'AGENT READY'],
+                'browser-pane': ['Autonomous Browser Navigation Console', 'CHROMIUM ACTIVE'],
+                'palace-pane': ['MemPalace Hierarchical Loci Explorer', 'CONTINUOUS MEMORY'],
+                'godseye-pane': ["God's Eye View (3D Geospatial Intelligence)", 'SATELLITE & RADAR'],
+                'osint-pane': ['OSINT & Reconnaissance Matrix', 'RECON ENGINE']
+            };
+
+            const [title, tag] = titleMap[tabId] || ['Keon AI', 'ACTIVE'];
+            document.getElementById('current-pane-title').textContent = title;
+            document.getElementById('current-pane-tag').textContent = tag;
+
+            if (tabId === 'godseye-pane' && !godsEyeMap) {
+                initGodsEyeMap();
+            } else if (tabId === 'palace-pane') {
+                loadPalaceStats();
+            }
+        }
+
+        // Toast Notifications
+        function showToast(msg) {
+            const hub = document.getElementById('toast-hub');
+            const t = document.createElement('div');
+            t.className = 'toast-item';
+            t.textContent = msg;
+            hub.appendChild(t);
+            setTimeout(() => { t.remove(); }, 3500);
+        }
+
+        // Chat Input & Execution
+        function handleInputKey(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submitUserMessage();
+            }
+        }
+
+        function sendQuickPrompt(prompt) {
+            document.getElementById('chat-user-input').value = prompt;
+            submitUserMessage();
+        }
+
+        async function submitUserMessage() {
+            const input = document.getElementById('chat-user-input');
+            const msg = input.value.trim();
+            if (!msg || isGenerating) return;
+
+            input.value = '';
+            appendChatMessage('user', msg);
+            isGenerating = true;
+
+            const agentMsgBox = appendChatMessage('agent', '<div class="tool-badge-row"><div class="tool-spinner"></div> Reasoning with MemPalace continuous memory...</div>');
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg })
+                });
+                const data = await res.json();
+                const formatted = marked.parse(data.response || data.error || 'No response returned.');
+                agentMsgBox.innerHTML = `
+                    <div class="msg-header">
+                        <span class="msg-author">Keon AI</span>
+                        <span>${data.model || 'NVIDIA Llama 3.2 90B'}</span>
+                    </div>
+                    ${formatted}
+                `;
+            } catch (err) {
+                agentMsgBox.innerHTML = `<div style="color:var(--accent-rose)">Error connecting to Keon AI: ${err.message}</div>`;
+            } finally {
+                isGenerating = false;
+                loadPalaceStats();
+            }
+        }
+
+        function appendChatMessage(role, content) {
+            const container = document.getElementById('chat-messages-container');
+            const row = document.createElement('div');
+            row.className = `msg-row ${role}`;
+            row.innerHTML = `
+                <div class="msg-avatar">${role === 'agent' ? 'K' : 'U'}</div>
+                <div class="msg-bubble">${content}</div>
+            `;
+            container.appendChild(row);
+            container.scrollTop = container.scrollHeight;
+            return row.querySelector('.msg-bubble');
+        }
+
+        // MemPalace Explorer
+        async function loadPalaceStats() {
+            try {
+                const res = await fetch('/api/palace/stats');
+                const data = await res.json();
+                document.getElementById('palace-total-count').textContent = data.total_memories || 0;
+                
+                const wingsContainer = document.getElementById('palace-wings-display');
+                if (wingsContainer) {
+                    wingsContainer.innerHTML = '';
+                    for (const [w, rooms] of Object.entries(data.wings || {})) {
+                        const card = document.createElement('div');
+                        card.className = 'wing-card';
+                        let tagsHtml = '';
+                        for (const [r, count] of Object.entries(rooms)) {
+                            const isProt = r === 'personality' || r === 'preferences';
+                            tagsHtml += `<span class="room-tag ${isProt ? 'protected' : ''}">📁 ${r} (${count})</span>`;
+                        }
+                        card.innerHTML = `
+                            <div class="wing-header">
+                                <span class="wing-title">🏛️ WING: ${w.toUpperCase()}</span>
+                            </div>
+                            <div class="room-tag-list">${tagsHtml}</div>
+                        `;
+                        wingsContainer.appendChild(card);
+                    }
+                }
+
+                const sideStats = document.getElementById('quick-palace-stats-sidebar');
+                if (sideStats) {
+                    sideStats.innerHTML = `• Total Drawers: ${data.total_memories || 0}<br>• ChromaDB Cosine: Active<br>• SQLite FTS5: Indexed`;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function triggerConsolidation() {
+            showToast("🧠 Compacting dialogues into summary archives...");
+            try {
+                const res = await fetch('/api/palace/consolidate', { method: 'POST' });
+                const data = await res.json();
+                showToast(data.message || "Consolidation complete.");
+                loadPalaceStats();
+            } catch (e) {
+                showToast("Consolidation error: " + e.message);
+            }
+        }
+
+        // Browser Navigation
+        async function runBrowserNavigation() {
+            const url = document.getElementById('browser-target-url').value.trim();
+            const logBox = document.getElementById('browser-inspector-logs');
+            logBox.innerHTML += `<br>[${new Date().toLocaleTimeString()}] Navigating Chromium to: ${url}...`;
+            showToast(`🌐 Launching Chromium to ${url}...`);
+
+            try {
+                const res = await fetch('/api/browser/navigate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+                const data = await res.json();
+                logBox.innerHTML += `<br>[OK] Page loaded (${data.title || 'Ready'}) - Status: 200 OK`;
+                if (data.screenshot) {
+                    document.getElementById('browser-viewport-content').innerHTML = `
+                        <img src="data:image/png;base64,${data.screenshot}" class="browser-screenshot-canvas" alt="Browser Viewport">
+                    `;
+                }
+            } catch (e) {
+                logBox.innerHTML += `<br>[ERR] Navigation error: ${e.message}`;
+            }
+        }
+
+        // OSINT & Recon
+        async function runOsintScan() {
+            const type = document.getElementById('osint-target-type').value;
+            const val = document.getElementById('osint-target-val').value.trim();
+            if (!val) { showToast("Enter target value"); return; }
+
+            const display = document.getElementById('osint-results-display');
+            display.textContent = `[${new Date().toLocaleTimeString()}] Executing ${type.toUpperCase()} sweep on: ${val}...\n`;
+            showToast(`🔎 Running ${type} intelligence scan...`);
+
+            try {
+                const res = await fetch('/api/osint/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: type, target: val })
+                });
+                const data = await res.json();
+                display.textContent = JSON.stringify(data, null, 2);
+            } catch (e) {
+                display.textContent += `\nError: ${e.message}`;
+            }
+        }
+
+        // God's Eye Map & OpenStreetMap Tile Layers
+        let currentTileLayer = null;
+        const tileProviders = {
+            osm: {
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            },
+            osm_hot: {
+                url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+                attr: '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team'
+            },
+            topo: {
+                url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+                attr: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap'
+            },
+            carto: {
+                url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+                attr: '&copy; OpenStreetMap contributors &copy; CARTO'
+            },
+            esri: {
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                attr: 'Tiles &copy; Esri, Earthstar Geographics'
+            }
+        };
+
+        function initGodsEyeMap() {
+            godsEyeMap = L.map('godseye-map', { zoomControl: false }).setView([20.5937, 78.9629], 3);
+            switchMapTileLayer('carto');
+            loadGodsEyeTelemetry();
+        }
+
+        function switchMapTileLayer(key) {
+            if (!godsEyeMap) return;
+            if (currentTileLayer) {
+                godsEyeMap.removeLayer(currentTileLayer);
+            }
+            const provider = tileProviders[key] || tileProviders.osm;
+            currentTileLayer = L.tileLayer(provider.url, {
+                attribution: provider.attr,
+                maxZoom: 19
+            }).addTo(godsEyeMap);
+            showToast(`Switched map to ${key.toUpperCase()}`);
+        }
+
+        async function searchOsmLocation() {
+            const query = document.getElementById('godseye-geo-search').value.trim();
+            if (!query) return;
+            showToast(`🔍 Searching OSM Nominatim for "${query}"...`);
+
+            try {
+                const res = await fetch('/api/godseye/geocode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: query })
+                });
+                const data = await res.json();
+                if (data.location && godsEyeMap) {
+                    const loc = data.location;
+                    godsEyeMap.flyTo([loc.lat, loc.lon], 12, { duration: 1.8 });
+                    L.popup()
+                        .setLatLng([loc.lat, loc.lon])
+                        .setContent(`<b>📍 ${loc.display_name}</b><br>Lat: ${loc.lat}, Lon: ${loc.lon}`)
+                        .openOn(godsEyeMap);
+                    showToast(`📍 Found: ${loc.display_name.split(',')[0]}`);
+                } else {
+                    showToast("Location not found on OpenStreetMap.");
+                }
+            } catch (e) {
+                showToast("Geocoding error: " + e.message);
+            }
+        }
+
+        async function scanNearbyOsmPois() {
+            if (!godsEyeMap) return;
+            const center = godsEyeMap.getCenter();
+            showToast("🏥 Scanning tactical infrastructure via OSM Overpass API...");
+
+            try {
+                const res = await fetch('/api/godseye/pois', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lat: center.lat, lon: center.lng, radius_m: 3500 })
+                });
+                const data = await res.json();
+                const pois = data.pois || [];
+                document.getElementById('count-pois').textContent = `${pois.length} POIs`;
+
+                // Render POIs as markers
+                pois.forEach(poi => {
+                    L.circleMarker([poi.lat, poi.lon], {
+                        radius: 6,
+                        color: '#F59E0B',
+                        fillColor: '#F59E0B',
+                        fillOpacity: 0.8
+                    }).addTo(godsEyeMap).bindPopup(`<b>${poi.name}</b><br>Type: ${poi.type}`);
+                });
+                showToast(`Found ${pois.length} infrastructure POIs on OpenStreetMap!`);
+            } catch (e) {
+                showToast("POI scan error: " + e.message);
+            }
+        }
+
+        async function loadGodsEyeTelemetry() {
+            try {
+                const res = await fetch('/api/godseye/satellites');
+                const data = await res.json();
+                if (data.iss && godsEyeMap) {
+                    L.circleMarker([data.iss.lat, data.iss.lon], {
+                        radius: 8,
+                        color: '#00F0FF',
+                        fillColor: '#00F0FF',
+                        fillOpacity: 0.9
+                    }).addTo(godsEyeMap).bindPopup(`<b>🛰️ ISS (ZARYA)</b><br>Altitude: ${data.iss.alt} km`);
+                }
+            } catch (e) {}
+        }
+
+        // Proactive Guidance Trigger
+        function triggerProactiveSuggestions() {
+            sendQuickPrompt('/suggest');
+        }
+
+        // Model Selector
+        async function changeModel(modelId) {
+            try {
+                await fetch('/api/model', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model: modelId })
+                });
+                showToast(`Switched model to ${modelId}`);
+            } catch (e) {}
+        }
+
+        // Initial Load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadPalaceStats();
+        });
+    </script>
+</body>
+</html>

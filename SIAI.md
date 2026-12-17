@@ -1,10 +1,10 @@
-# 🧠 Namu AI — Self-Improvement Log (SIAI)
+# 🧠 Keon AI — Self-Improvement Log (SIAI)
 
-> This file is automatically maintained by Namu AI's self-improvement system.
+> This file is automatically maintained by Keon AI's self-improvement system.
 > Every code change, patch, and improvement is logged here with timestamps.
 
 ## How This Works
-- Namu AI can read/write its own code files (sandboxed to 4 files).
+- Keon AI can read/write its own code files (sandboxed to allowlisted files).
 - Every modification creates a backup in `siai_backups/`.
 - Python files are validated for syntax before any write is committed.
 - This log tracks what was changed and why.
@@ -12,16 +12,18 @@
 ## Allowed Files
 | File | Path | Access |
 |---|---|---|
-| `namu_ai.py` | `C:\scraper\namu_ai.py` | Patch only (no full rewrite) |
-| `namu_report.html` | `C:\scraper\templates\namu_report.html` | Full read/write |
-| `namu_ui.html` | `C:\scraper\templates\namu_ui.html` | Full read/write |
+| `keon_ai.py` | `C:\scraper\keon_ai.py` | Patch only (no full rewrite) |
+| `gods_eye_view.py` | `C:\scraper\gods_eye_view.py` | Patch only (no full rewrite) |
+| `keon_report.html` | `C:\scraper\templates\keon_report.html` | Full read/write |
+| `keon_ui.html` | `C:\scraper\templates\keon_ui.html` | Full read/write |
 | `SIAI.md` | `C:\scraper\SIAI.md` | Full read/write |
+| `namu_ai.py` | `C:\scraper\namu_ai.py` | Patch only (backwards compatibility) |
 
 ## Safety Guards
-- **Allowlist**: Only the 4 files above can be accessed. Path traversal is blocked.
+- **Allowlist**: Only the allowlisted files above can be accessed. Path traversal is blocked.
 - **Backups**: Every modification creates a timestamped backup in `siai_backups/`.
 - **Syntax Validation**: `.py` files are compiled and validated before writing. Bad code is rejected.
-- **Patch-Only for Python**: `namu_ai.py` cannot be fully rewritten — only targeted find/replace patches.
+- **Patch-Only for Python**: Python source files cannot be fully rewritten — only targeted find/replace patches.
 - **Size Limits**: Max 500KB per write, max 8KB per patch block.
 - **Rollback**: Any change can be undone with `siai_rollback`.
 - **Checkpoints**: Named version saves for reliable restore points.

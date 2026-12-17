@@ -165,6 +165,7 @@
         .inp-acts{display:flex;align-items:center;gap:2px;padding-bottom:4px}
         .inp-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:none;border:none;color:var(--t3);cursor:pointer;border-radius:var(--rx);transition:all var(--tr);font-size:18px}
         .inp-btn:hover{color:var(--t2);background:var(--bg4)}
+        .inp-btn.active{color:var(--accent);background:var(--accent-s);border:1px solid rgba(232,101,26,.3);box-shadow:0 0 8px rgba(232,101,26,.2)}
         .inp-btn.send{background:var(--accent);color:#fff;border-radius:8px}
         .inp-btn.send:hover{background:var(--accent2);transform:scale(1.05)}
         .inp-btn.send:disabled{opacity:.4;cursor:not-allowed;transform:none}
@@ -268,6 +269,7 @@
                     <div class="inp-acts">
                         <button class="inp-btn" onclick="document.getElementById('fi-media').click()" title="Attach media">📎</button>
                         <button class="inp-btn" onclick="document.getElementById('fi-doc').click()" title="Attach document">📄</button>
+                        <button class="inp-btn" id="collab-btn" onclick="toggleCollab()" title="Toggle Multi-Agent Collaboration Mode">🤖</button>
                     </div>
                     <textarea id="inp" placeholder="Ask Namu anything..." rows="1" onkeydown="kd(event)" oninput="ar(this)"></textarea>
                     <div class="inp-acts"><button class="inp-btn send" id="sbtn" onclick="send()" title="Send">➤</button></div>
@@ -308,7 +310,7 @@
    STATE
    ================================================================ */
 const SK = 'namu_ai_chats';
-const S = { msgs: [], atts: [], loading: false, model: '', chatId: null, uploadedPreviews: {} };
+const S = { msgs: [], atts: [], loading: false, model: '', chatId: null, uploadedPreviews: {}, multiAgent: false };
 const $m = document.getElementById('msgs');
 const $inp = document.getElementById('inp');
 const $sbtn = document.getElementById('sbtn');
@@ -436,7 +438,7 @@ async function send() {
     showTyping();
 
     try {
-        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, multi_agent: S.multiAgent }) });
         if (!r.ok) { const e = await r.json().catch(() => ({})); hideTyping(); addMsg('assistant', `❌ Error (${r.status}): ${e.error || 'Unknown'}`); S.loading = false; $sbtn.disabled = false; return; }
         const d = await r.json();
         hideTyping();
@@ -458,6 +460,18 @@ async function send() {
 }
 
 function qSend(t) { $inp.value = t; send(); }
+
+function toggleCollab() {
+    S.multiAgent = !S.multiAgent;
+    const btn = document.getElementById('collab-btn');
+    if (S.multiAgent) {
+        btn.classList.add('active');
+        toast('Collaboration Mode: Active 🤖', 'success');
+    } else {
+        btn.classList.remove('active');
+        toast('Collaboration Mode: Disabled', 'info');
+    }
+}
 
 /* ================================================================
    NEW CHAT

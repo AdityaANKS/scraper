@@ -1,11 +1,11 @@
 """
 ================================================================================
-WINDOWS_TOOLS.PY - Windows OS Integration for Namu AI Agent
+WINDOWS_TOOLS.PY - Windows OS Integration for Keon AI Agent
 ================================================================================
-Version: 1.1 — WITH SAFETY GUARDS
+Version: 1.2 — WITH SAFETY GUARDS & GOD'S EYE VIEW INTEGRATION
 Last Updated: 2026
 
-Provides OS-level actions that the Namu AI agent can execute:
+Provides OS-level actions that the Keon AI agent can execute:
   - Open files with default or specific applications
   - Open folders in Windows Explorer
   - Open URLs in default browser
@@ -25,6 +25,7 @@ SAFETY FEATURES:
 """
 
 import os
+import re
 import sys
 import glob
 import subprocess
@@ -70,31 +71,54 @@ WHITELISTED_APPS = {
     # Media
     "vlc",
     # File managers
-    "explorer",
+    "explorer", "file explorer",
     # Terminal (read-only context)
-    "cmd", "powershell", "terminal",
+    "cmd", "powershell", "terminal", "wt",
+    # Windows Utilities & System Tools
+    "calc", "calculator",
+    "taskmgr", "task manager",
+    "control", "control panel",
+    "mspaint", "paint",
+    "devmgmt.msc", "device manager",
+    "resmon", "resource monitor",
+    "settings", "windows settings",
 }
 
 # Known Applications Registry (exe paths)
 APP_REGISTRY = {
-    "vscode":       ["code"],
-    "vs code":      ["code"],
-    "code":         ["code"],
-    "notepad++":    ["notepad++"],
-    "notepad":      ["notepad"],
-    "sublime":      ["subl"],
-    "vim":          ["vim"],
-    "chrome":       [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-                     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"],
-    "firefox":      [r"C:\Program Files\Mozilla Firefox\firefox.exe"],
-    "edge":         ["msedge"],
-    "brave":        [r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"],
-    "vlc":          [r"C:\Program Files\VideoLAN\VLC\vlc.exe",
-                     r"C:\Program Files (x86)\VideoLAN\VLC\vlc.exe"],
-    "explorer":     ["explorer"],
-    "cmd":          ["cmd"],
-    "powershell":   ["powershell"],
-    "terminal":     ["wt"],
+    "vscode":          ["code"],
+    "vs code":         ["code"],
+    "code":            ["code"],
+    "notepad++":       ["notepad++"],
+    "notepad":         ["notepad"],
+    "sublime":         ["subl"],
+    "vim":             ["vim"],
+    "chrome":          [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"],
+    "firefox":         [r"C:\Program Files\Mozilla Firefox\firefox.exe"],
+    "edge":            ["msedge"],
+    "brave":           [r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"],
+    "vlc":             [r"C:\Program Files\VideoLAN\VLC\vlc.exe",
+                        r"C:\Program Files (x86)\VideoLAN\VLC\vlc.exe"],
+    "explorer":        ["explorer"],
+    "file explorer":   ["explorer"],
+    "cmd":             ["cmd"],
+    "command prompt":  ["cmd"],
+    "powershell":      ["powershell"],
+    "terminal":        ["wt"],
+    "wt":              ["wt"],
+    "calc":            ["calc.exe"],
+    "calculator":      ["calc.exe"],
+    "taskmgr":         ["taskmgr.exe"],
+    "task manager":    ["taskmgr.exe"],
+    "control":         ["control.exe"],
+    "control panel":   ["control.exe"],
+    "mspaint":         ["mspaint.exe"],
+    "paint":           ["mspaint.exe"],
+    "device manager":  ["devmgmt.msc"],
+    "devmgmt.msc":     ["devmgmt.msc"],
+    "resmon":          ["resmon.exe"],
+    "resource monitor":["resmon.exe"],
 }
 
 # Audit log file path
@@ -539,9 +563,196 @@ def search_files(directory: str, query: str, extensions: List[str] = None) -> Di
         return {"success": False, "error": str(e)}
 
 
+def open_windows_settings(page: str = "") -> Dict[str, Any]:
+    """
+    Open Windows Settings pages directly via ms-settings URI scheme.
+    """
+    page_map = {
+        "apps": "ms-settings:appsfeatures",
+        "app": "ms-settings:appsfeatures",
+        "default apps": "ms-settings:defaultapps",
+        "network": "ms-settings:network",
+        "wifi": "ms-settings:network-wifi",
+        "internet": "ms-settings:network",
+        "bluetooth": "ms-settings:bluetooth",
+        "devices": "ms-settings:bluetooth",
+        "update": "ms-settings:windowsupdate",
+        "windows update": "ms-settings:windowsupdate",
+        "sound": "ms-settings:sound",
+        "audio": "ms-settings:sound",
+        "display": "ms-settings:display",
+        "screen": "ms-settings:display",
+        "storage": "ms-settings:storage",
+        "disk": "ms-settings:storage",
+        "privacy": "ms-settings:privacy",
+        "notifications": "ms-settings:notifications",
+        "personalization": "ms-settings:personalization",
+        "background": "ms-settings:personalization-background",
+        "power": "ms-settings:powersleep",
+        "battery": "ms-settings:batterysaver",
+    }
+    target_uri = page_map.get(page.lower().strip(), f"ms-settings:{page}" if page else "ms-settings:")
+    try:
+        os.startfile(target_uri)
+        _log_action("OPEN_SETTINGS", target_uri, f"Opened Windows Settings ({page or 'Home'})")
+        return {
+            "success": True,
+            "action": "open_settings",
+            "page": page or "Home",
+            "uri": target_uri,
+            "message": f"Opened Windows Settings ({page or 'Home'})"
+        }
+    except Exception as e:
+        _log_action("OPEN_SETTINGS", target_uri, f"Error: {e}", False)
+        return {"success": False, "error": str(e)}
+
+
 def open_in_vscode(path: str) -> Dict[str, Any]:
     """Shortcut to open a file or folder in VS Code (whitelisted)."""
     return open_file(path, app="vscode") if os.path.isfile(path) else launch_app("vscode", [path])
+
+
+def write_and_open_note(content: str, title: str = "quick_note") -> Dict[str, Any]:
+    """Create a text file with content and open it in Notepad."""
+    notes_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai_reports", "notes")
+    os.makedirs(notes_dir, exist_ok=True)
+
+    clean_title = re.sub(r'[^\w\-_\.]', '_', title[:30]) if title else f"note_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    filepath = os.path.join(notes_dir, f"{clean_title}.txt")
+
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(content)
+
+    subprocess.Popen(["notepad.exe", filepath], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _log_action("WRITE_NOTE", filepath, f"Written and opened in Notepad ({len(content)} chars)")
+    return {
+        "success": True,
+        "action": "write_and_open_note",
+        "filepath": filepath,
+        "content": content,
+        "message": f"Wrote content to {os.path.basename(filepath)} and opened in Notepad"
+    }
+
+
+def open_brave(url: str = "https://www.youtube.com") -> Dict[str, Any]:
+    """Launch Brave browser directly with target URL."""
+    return youtube_play(video_url=url, browser="brave")
+
+
+def youtube_play(query: str = '', video_url: str = '', browser: str = 'brave') -> Dict[str, Any]:
+    """
+    Search and directly play YouTube video in desktop browser (Brave / Chrome / Default) with automatic ad-blocking.
+    """
+    from urllib.parse import quote
+    video_title = query
+    if video_url:
+        target_url = video_url if video_url.startswith(('http://', 'https://')) else f"https://www.youtube.com/watch?v={video_url}"
+    elif query:
+        # Resolve top video ID for direct instant playback
+        resolved_info = None
+        try:
+            from jev_decision_engine import JevDecisionEngine
+            resolved_info = JevDecisionEngine.resolve_top_youtube_video(query)
+        except Exception:
+            pass
+
+        if resolved_info and resolved_info.get("watch_url"):
+            target_url = resolved_info["watch_url"]
+            video_title = resolved_info.get("title", query)
+        else:
+            clean_q = quote(query)
+            target_url = f"https://www.youtube.com/results?search_query={clean_q}"
+    else:
+        target_url = "https://www.youtube.com"
+
+    # Launch in Brave if available (Brave Shields automatically blocks all YouTube video ads)
+    brave_paths = [
+        r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+        r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+        os.path.expandvars(r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe")
+    ]
+
+    if browser.lower() in ('brave', 'auto', ''):
+        for bp in brave_paths:
+            if os.path.exists(bp):
+                try:
+                    subprocess.Popen([bp, target_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    _log_action("YOUTUBE_PLAY", target_url, "Opened in Brave with Ad-Shields")
+                    return {
+                        "success": True,
+                        "action": "youtube_play",
+                        "url": target_url,
+                        "browser": "Brave (Ad-Shield Active)",
+                        "message": f"Opened YouTube in Brave Browser with Auto-Adblock: {target_url}"
+                    }
+                except Exception:
+                    pass
+
+    # Fallback to Chrome or Default Browser
+    chrome_paths = [
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
+    ]
+    if browser.lower() == 'chrome':
+        for cp in chrome_paths:
+            if os.path.exists(cp):
+                try:
+                    subprocess.Popen([cp, target_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    _log_action("YOUTUBE_PLAY", target_url, "Opened in Google Chrome")
+                    return {
+                        "success": True,
+                        "action": "youtube_play",
+                        "url": target_url,
+                        "browser": "Google Chrome",
+                        "message": f"Opened YouTube in Chrome: {target_url}"
+                    }
+                except Exception:
+                    pass
+
+    webbrowser.open(target_url)
+    _log_action("YOUTUBE_PLAY", target_url, "Opened in Default Browser")
+    return {
+        "success": True,
+        "action": "youtube_play",
+        "url": target_url,
+        "browser": "Default Browser",
+        "message": f"Opened YouTube in default browser: {target_url}"
+    }
+
+
+def run_terminal_command(command: str, timeout: int = 15) -> Dict[str, Any]:
+    """
+    Execute a shell/terminal command on Windows and return stdout/stderr output.
+    """
+    if not command.strip():
+        return {"success": False, "error": "No command provided"}
+
+    try:
+        proc = subprocess.run(
+            command,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=os.path.dirname(os.path.abspath(__file__))
+        )
+        stdout = proc.stdout.strip()
+        stderr = proc.stderr.strip()
+        _log_action("TERMINAL_CMD", command, f"Exit code {proc.returncode}")
+        return {
+            "success": proc.returncode == 0,
+            "exit_code": proc.returncode,
+            "command": command,
+            "stdout": stdout,
+            "stderr": stderr,
+            "output": stdout or stderr or "(Command executed successfully with no output)"
+        }
+    except subprocess.TimeoutExpired:
+        _log_action("TERMINAL_CMD", command, f"Timed out after {timeout}s", False)
+        return {"success": False, "error": f"Command timed out after {timeout}s", "command": command}
+    except Exception as e:
+        _log_action("TERMINAL_CMD", command, f"Error: {e}", False)
+        return {"success": False, "error": str(e), "command": command}
 
 
 # =============================================================================
@@ -569,3 +780,47 @@ def view_audit_log(last_n: int = 20) -> str:
         return "".join(lines[-last_n:]) if lines else "Log is empty."
     except Exception as e:
         return f"Error reading log: {e}"
+
+
+# =============================================================================
+# Kali Linux WSL & Windows Hybrid Wi-Fi Diagnostics Bridge
+# =============================================================================
+
+def run_kali_command(command: str, timeout: int = 30, distro: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Execute a command inside WSL Kali Linux and capture output.
+    """
+    try:
+        from kali_mode_engine import run_kali_command as _run_kali
+        res = _run_kali(command, timeout=timeout, distro=distro)
+        _log_action("KALI_CMD", command, f"Exit code {res.get('exit_code', -1)} on {res.get('distro', 'kali-linux')}")
+        return res
+    except Exception as e:
+        _log_action("KALI_CMD", command, f"Error: {e}", False)
+        return {"success": False, "error": str(e), "command": command}
+
+
+def get_kali_system_info(distro: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Get system details and installed security tools from Kali Linux.
+    """
+    try:
+        from kali_mode_engine import get_kali_system_info as _get_kali_info
+        return _get_kali_info(distro=distro)
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+def scan_wifi_networks() -> Dict[str, Any]:
+    """
+    Scan Wi-Fi adapters, active connection profiles, and host network configuration from Windows.
+    """
+    try:
+        from kali_mode_engine import scan_wifi_networks as _scan_wifi
+        res = _scan_wifi()
+        _log_action("WIFI_SCAN", "Host Wi-Fi & Network Diagnostics", "Completed")
+        return res
+    except Exception as e:
+        _log_action("WIFI_SCAN", "Host Wi-Fi", f"Error: {e}", False)
+        return {"success": False, "error": str(e)}
+
